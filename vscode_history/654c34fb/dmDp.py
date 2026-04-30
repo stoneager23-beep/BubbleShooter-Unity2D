@@ -1,0 +1,220 @@
+# =========================
+# Step 1: Import Libraries
+# =========================
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import confusion_matrix, accuracy_score, precision_score, recall_score
+
+# =========================
+# Step 2: Load Raw Dataset
+# =========================
+df = pd.read_csv("smoking_raw_dataset.csv")
+print("========== BEFORE CLEANING ==========")
+print(df.info())
+print(df.head())
+
+# =========================
+# Step 3: Data Cleaning
+# =========================
+
+# --- 3a. Remove Duplicates ---
+print("\n--- Duplicates before:", df.duplicated().sum())
+df = df.drop_duplicates()
+print("--- Duplicates after:", df.duplicated().sum())
+print(df.head())
+
+# --- 3b. Standardize Gender ---
+print("\n--- Gender unique values before:", df['Gender'].unique())
+gender_map = {'male':'Male','m':'Male','female':'Female','f':'Female','other':'Other'}
+df['Gender'] = df['Gender'].str.strip().str.lower().map(gender_map)
+print("--- Gender unique values after:", df['Gender'].unique())
+print(df[['Gender']].head())
+
+# --- 3c. Standardize Smoking_Status (target label) ---
+print("\n--- Smoking_Status unique values before:", df['Smoking_Status'].unique())
+def clean_label(val):
+    if pd.isna(val): return np.nan
+    v = str(val).strip().lower()
+    if v in ['smoker', 'yes']: return 1
+    if v in ['non-smoker', 'non smoker', 'no']: return 0
+    return np.nan
+
+df['Smoking_Status'] = df['Smoking_Status'].apply(clean_label)
+df = df.dropna(subset=['Smoking_Status'])
+print("--- Smoking_Status unique values after:", df['Smoking_Status'].unique())
+print(df[['Smoking_Status']].head())
+
+# --- 3d. Fix Outliers ---
+print("\n--- Null counts before fixing outliers:\n", df.isnull().sum())
+
+df['Age'] = pd.to_numeric(df['Age'], errors='coerce')
+df.loc[(df['Age'] < 5) | (df['Age'] > 100), 'Age'] = np.nan
+
+df['Cigarettes_Per_Day'] = pd.to_numeric(df['Cigarettes_Per_Day'], errors='coerce')
+df.loc[df['Cigarettes_Per_Day'] < 0, 'Cigarettes_Per_Day'] = np.nan
+
+df['Years_Smoking'] = pd.to_numeric(df['Years_Smoking'], errors='coerce')
+df.loc[(df['Years_Smoking'] < 0) | (df['Years_Smoking'] > 80), 'Years_Smoking'] = np.nan
+
+df['Income_PKR_Thousands'] = pd.to_numeric(df['Income_PKR_Thousands'], errors='coerce')
+df.loc[df['Income_PKR_Thousands'] == 0, 'Income_PKR_Thousands'] = np.nan
+
+print("--- Null counts after fixing outliers:\n", df.isnull().sum())
+print(df.head())
+
+# --- 3e. Encode Gender as numeric ---
+print("\n--- Gender before encoding:", df['Gender'].unique())
+df['Gender'] = df['Gender'].map({'Male': 0, 'Female': 1, 'Other': 2})
+print("--- Gender after encoding:", df['Gender'].unique())
+print(df[['Gender']].head())
+
+# --- 3f. Fill missing values with column mean ---
+print("\n--- Null counts before fillna:\n", df.isnull().sum())
+df = df.fillna(df.mean(numeric_only=True))
+print("--- Null counts after fillna:\n", df.isnull().sum())
+print(df.head())
+
+print("\n========== AFTER CLEANING ==========")
+print(df.info())
+
+# Save cleaned dataset
+df.to_csv("smoking_cleaned_dataset.csv", index=False)
+
+# =========================
+# Step 4: Scatter Plot (Clean Data)
+# =========================
+plt.figure(figsize=(8, 5))
+plt.scatter(df['Cigarettes_Per_Day'], df['Smoking_Status'], alpha=0.5)
+plt.xlabel("Cigarettes Per Day")
+plt.ylabel("Smoking Status (0 = Non-Smoker, 1 = Smoker)")
+plt.title("Scatter Plot of Cleaned Data")
+plt.show()
+
+# =========================
+# Step 5: Prepare Features & Target
+# =========================
+features = ['Age', 'Gender', 'Cigarettes_Per_Day', 'Income_PKR_Thousands', 'Years_Smoking']
+X = df[features].values
+y = df['Smoking_Status'].values   # 0 = Non-Smoker, 1 = Smoker
+
+# =========================
+# Step 6: Train Linear Model
+# =========================
+model = LinearRegression()
+model.fit(X, y)
+
+# =========================
+# Step 7: Sigmoid Function
+# =========================
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
+
+# Linear output
+z = model.predict(X)
+
+# Convert to probability
+p = sigmoid(z)
+
+# =========================
+# Step 8: Classification (threshold = 0.5)
+# =========================
+y_pred = np.where(p >= 0.5, 1, 0)
+
+# =========================
+# Step 9: Confusion Matrix & Metrics
+# =========================
+cm = confusion_matrix(y, y_pred)
+TP = cm[1, 1]
+FN = cm[1, 0]
+FP = cm[0, 1]
+TN = cm[0, 0]
+
+accuracy  = (TP + TN) / cm.sum()
+precision = TP / (TP + FP)
+recall    = TP / (TP + FN)
+
+print("\n========== CONFUSION MATRIX (threshold = 0.5) ==========")
+print(pd.DataFrame(cm,
+      index=['Actual Non-Smoker', 'Actual Smoker'],
+      columns=['Pred Non-Smoker', 'Pred Smoker']))
+
+print("\nAccuracy :", round(accuracy, 3))
+print("Precision:", round(precision, 3))
+print("Recall   :", round(recall, 3))
+
+print("\nTP =", TP, " | Smoker correctly predicted as Smoker")
+print("TN =", TN, " | Non-Smoker correctly predicted as Non-Smoker")
+print("FP =", FP, " | Non-Smoker wrongly predicted as Smoker")
+print("FN =", FN, " | Smoker wrongly predicted as Non-Smoker")
+
+# Readjust threshold to 0.7
+y_pred_07 = np.where(p >= 0.7, 1, 0)
+cm_07 = confusion_matrix(y, y_pred_07)
+
+TP7 = cm_07[1,1]; FN7 = cm_07[1,0]
+FP7 = cm_07[0,1]; TN7 = cm_07[0,0]
+
+accuracy7  = (TP7 + TN7) / cm_07.sum()
+precision7 = TP7 / (TP7 + FP7) if (TP7 + FP7) > 0 else 0
+recall7    = TP7 / (TP7 + FN7) if (TP7 + FN7) > 0 else 0
+
+print("\n========== CONFUSION MATRIX (threshold = 0.7) ==========")
+print(pd.DataFrame(cm_07,
+      index=['Actual Non-Smoker', 'Actual Smoker'],
+      columns=['Pred Non-Smoker', 'Pred Smoker']))
+
+print("\nAccuracy :", round(accuracy7, 3))
+print("Precision:", round(precision7, 3))
+print("Recall   :", round(recall7, 3))
+
+# =========================
+# Step 10: Scatter Plot (Prediction Result)
+# =========================
+plt.figure(figsize=(8, 5))
+plt.scatter(df['Cigarettes_Per_Day'], df['Smoking_Status'], c=y_pred, cmap='coolwarm', alpha=0.6)
+plt.xlabel("Cigarettes Per Day")
+plt.ylabel("Smoking Status")
+plt.title("Scatter Plot After Classification (Predicted Classes)")
+plt.show()
+
+# =========================
+# Step 11: Sigmoid Curve on Data
+# =========================
+cpd_range = np.linspace(df['Cigarettes_Per_Day'].min(), df['Cigarettes_Per_Day'].max(), 300)
+X_line = np.column_stack([
+    [df['Age'].mean()] * 300,
+    [0] * 300,
+    cpd_range,
+    [df['Income_PKR_Thousands'].mean()] * 300,
+    [df['Years_Smoking'].mean()] * 300
+])
+z_line = model.predict(X_line)
+p_line = sigmoid(z_line)
+
+plt.figure(figsize=(8, 5))
+plt.scatter(df['Cigarettes_Per_Day'], y, alpha=0.4, label='Actual Data')
+plt.plot(cpd_range, p_line, color='red', linewidth=2, label='Sigmoid Curve')
+plt.axhline(0.5, color='gray', linestyle='--', label='Threshold 0.5')
+plt.axhline(0.7, color='orange', linestyle='--', label='Threshold 0.7')
+plt.xlabel("Cigarettes Per Day")
+plt.ylabel("P(Smoker)")
+plt.title("Sigmoid Function Fitted on Data")
+plt.legend()
+plt.show()
+
+# =========================
+# Step 12: Confusion Matrix Heatmap
+# =========================
+plt.figure(figsize=(5, 4))
+plt.imshow(cm, cmap='Blues')
+plt.title("Confusion Matrix Heatmap (threshold = 0.5)")
+plt.colorbar()
+plt.xticks([0, 1], ["Pred Non-Smoker", "Pred Smoker"])
+plt.yticks([0, 1], ["Actual Non-Smoker", "Actual Smoker"])
+for i in range(2):
+    for j in range(2):
+        plt.text(j, i, cm[i, j], ha="center", va="center", fontsize=14)
+plt.tight_layout()
+plt.show()

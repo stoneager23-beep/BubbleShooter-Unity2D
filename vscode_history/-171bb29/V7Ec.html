@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Proposal</title>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            background: linear-gradient(to bottom, #ffe6e6, #ffffff);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            font-family: 'Poppins', sans-serif;
+            position: relative;
+        }
+
+        .flower {
+            width: 150px;
+            height: 150px;
+            background-size: cover;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .flower:hover {
+            transform: scale(1.1);
+        }
+
+        .message {
+            margin-top: 20px;
+            font-size: 2rem;
+            color: #d6336c;
+            opacity: 0;
+            transition: opacity 2s ease;
+            text-align: center;
+        }
+
+        .heart {
+            width: 20px;
+            height: 20px;
+            background: pink;
+            position: absolute;
+            transform: rotate(45deg);
+            animation: floatUp 4s linear forwards;
+        }
+
+        .heart::before,
+        .heart::after {
+            content: "";
+            width: 20px;
+            height: 20px;
+            background: pink;
+            position: absolute;
+            border-radius: 50%;
+        }
+
+        .heart::before {
+            top: -10px;
+            left: 0;
+        }
+
+        .heart::after {
+            left: -10px;
+            top: 0;
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0) rotate(45deg);
+                opacity: 1;
+            }
+
+            100% {
+                transform: translateY(-100vh) rotate(45deg);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="flower"><img src="images/flower.jpg" alt="#"></div>
+    <div class="flower" onclick="startProposal()"></div>
+    <div class="message" id="proposalMessage">Will you be mine forever? 💖</div>
+
+    <script>
+        function createHeart() {
+            const heart = document.createElement('div');
+            heart.classList.add('heart');
+            heart.style.left = Math.random() * 100 + "vw";
+            heart.style.top = "100vh";
+            heart.style.background = getRandomColor();
+            document.body.appendChild(heart);
+
+            setTimeout(() => {
+                heart.remove();
+            }, 4000);
+        }
+
+        function getRandomColor() {
+            const colors = ['#ff6b81', '#ff4757', '#ffa502', '#ff7f50', '#ffb6b9'];
+            return colors[Math.floor(Math.random() * colors.length)];
+        }
+
+        function startProposal() {
+            for (let i = 0; i < 30; i++) {
+                setTimeout(createHeart, i * 100);
+            }
+            document.getElementById('proposalMessage').style.opacity = 1;
+        }
+    </script>
+
+</body>
+
+</html>
